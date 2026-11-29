@@ -1,0 +1,29 @@
+{
+  "name": "fieldlink",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Field-services marketplace: clients post work orders, vetted technicians bid and get assigned.",
+  "engines": {
+    "node": ">=22.13"
+  },
+  "scripts": {
+    "start": "node --disable-warning=ExperimentalWarning server.js",
+    "seed": "node --disable-warning=ExperimentalWarning seed.js",
+    "test": "node --disable-warning=ExperimentalWarning test/e2e.js"
+  },
+  "main": "import-technicians.js",
+  "directories": {
+    "lib": "lib",
+    "test": "test"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@neondatabase/serverless": "^1.2.2",
+    "csv-parse": "^7.0.3",
+    "dotenv": "^18.0.10",
+    "pg": "^8.23.1"
+  }
+}
