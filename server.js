@@ -1,3 +1,4 @@
+require('dotenv').config();
 'use strict';
 const crypto = require('node:crypto');
 const { initDb } = require('./lib/db');

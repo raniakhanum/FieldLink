@@ -1,6 +1,6 @@
 import 'dotenv/config';
 import fs from 'node:fs';
-import { parse } from 'csv-parse/sync';
+import path from 'node:path';
 import pg from 'pg';
 
 const { Pool } = pg;
@@ -9,11 +9,9 @@ const pool = new Pool({
   ssl: { rejectUnauthorized: false },
 });
 
-const csvText = fs.readFileSync('technicians_full - Technicians.csv', 'utf8');
-const records = parse(csvText, {
-  columns: true,
-  skip_empty_lines: true,
-});
+const jsonPath = path.resolve('data/technicians.json');
+const rawData = JSON.parse(fs.readFileSync(jsonPath, 'utf8'));
+const records = Array.isArray(rawData) ? rawData : rawData.records || rawData.technicians || [];
 
 const cleanPhone = (val) => {
   if (!val) return null;
@@ -25,6 +23,23 @@ const cleanText = (val) => {
   if (val === undefined || val === null) return null;
   const trimmed = String(val).trim();
   return trimmed === '' ? null : trimmed;
+};
+
+const cleanRate = (val) => {
+  if (val === undefined || val === null || val === '') return null;
+  const num = Number(String(val).replace(/,/g, '').match(/-?\d+(?:\.\d+)?/)?.[0]);
+  if (!Number.isFinite(num) || num <= 0 || num > 1000) return null;
+  return String(num);
+};
+
+// Adjust property names below if your JSON keys use camelCase or slightly different names
+const pick = (row, keys) => {
+  for (const k of keys) {
+    if (row[k] !== undefined && row[k] !== null && String(row[k]).trim() !== '') {
+      return row[k];
+    }
+  }
+  return null;
 };
 
 const BATCH_SIZE = 250;
@@ -40,18 +55,19 @@ for (let i = 0; i < records.length; i += BATCH_SIZE) {
     placeholders.push(
       `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10}, $${base + 11})`
     );
+    const cidRaw = pick(row, ['contractor_id', 'Contractor ID', 'id']);
     values.push(
-      Number(row['Contractor ID']),
-      cleanText(row['Name']),
-      cleanText(row['Email']),
-      cleanPhone(row['Phone']),
-      cleanText(row['Job Category']),
-      cleanText(row['Hourly Rate']),
-      cleanText(row['Verified']),
-      cleanText(row['City']),
-      cleanText(row['State']),
-      cleanText(row['Country']),
-      cleanText(row['Availability'])
+      cidRaw !== null ? Number(cidRaw) : null,
+      cleanText(pick(row, ['name', 'Name'])),
+      cleanText(pick(row, ['email', 'Email'])),
+      cleanPhone(pick(row, ['phone', 'Phone'])),
+      cleanText(pick(row, ['job_category', 'Job Category', 'specialty'])),
+      cleanRate(pick(row, ['hourly_rate', 'Hourly Rate', 'rate'])),
+      cleanText(pick(row, ['verified', 'Verified'])),
+      cleanText(pick(row, ['city', 'City'])),
+      cleanText(pick(row, ['state', 'State'])),
+      cleanText(pick(row, ['country', 'Country'])),
+      cleanText(pick(row, ['availability', 'Availability']))
     );
   });
 
@@ -70,4 +86,4 @@ for (let i = 0; i < records.length; i += BATCH_SIZE) {
 }
 
 await pool.end();
-console.log('Import complete!');
+console.log('JSON import complete!');
